@@ -8,46 +8,53 @@ AddEventHandler('BadgerBankRobbery:IsActive:Return', function(bool)
 	robberyActive = bool
 end)
 
+local function DisplayNotification( text )
+    SetNotificationTextEntry( "STRING" )
+    AddTextComponentString( text )
+    DrawNotification( false, false )
+end
+
+local function BeginProgressBar()
+	TriggerEvent("mythic_progressbar:client:progress", {
+		name = "RobbingTheBank",
+		duration = (1000 * config.timeToRob), -- 1000ms * x seconds
+		label = config.robbingStr,
+		useWhileDead = false,
+		canCancel = false,
+		controlDisables = {
+			disableMovement = true,
+			disableCarMovement = true,
+			disableMouse = false,
+			disableCombat = true,
+		},
+		animation = {
+			animDict = "anim@amb@clubhouse@tutorial@bkr_tut_ig3@",
+			anim = "machinic_loop_mechandplayer",
+			flags = 49,
+		},
+		prop = {
+			model = "prop_ing_crowbar",
+		}
+	}, function(status)
+		if not status and not IsEntityDead(GetPlayerPed(-1)) then
+			return true
+		else
+			return false
+		end
+	end)
+end
+
 Citizen.CreateThread(function()
 	while true do
 		Citizen.Wait(0)
 
 		if not robberyActive then
-			if (config.enableBanks == true) then
-				for _, bankcoords in pairs(config.bankcoords) do
-				DrawMarker(27, bankcoords.x, bankcoords.y, bankcoords.z, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 4.0, 4.0, .2, 255, 0, 0, 255, false, true, 2, false, nil, nil, false)
-				end
-			end
-
-			if (config.enableAmmunations == true) then
-				for _, ammunationcoords in pairs(config.ammunationcoords) do
-				DrawMarker(27, ammunationcoords.x, ammunationcoords.y, ammunationcoords.z, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 3.0, 3.0, .2, 255, 0, 0, 255, false, true, 2, false, nil, nil, false)
-				end
-			end
-
-			if (config.enable247 == true) then
-				for _, shopcoords in pairs(config.shopcoords) do
-				DrawMarker(27, shopcoords.x, shopcoords.y, shopcoords.z, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 3.0, 3.0, .2, 255, 0, 0, 255, false, true, 2, false, nil, nil, false)
-				end
-			end
-
-			if (config.enableGasStations == true) then
-				for _, ltdcoords in pairs(config.ltdcoords) do
-				DrawMarker(27, ltdcoords.x, ltdcoords.y, ltdcoords.z, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 3.0, 3.0, .2, 255, 0, 0, 255, false, true, 2, false, nil, nil, false)
-				end
-			end
-
-			if (config.enableLiquor == true) then
-				for _, liquorcoords in pairs(config.liquorcoords) do
-				DrawMarker(27, liquorcoords.x, liquorcoords.y, liquorcoords.z, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 3.0, 3.0, .2, 255, 0, 0, 255, false, true, 2, false, nil, nil, false)
-				end
-			end
-
 			-- Bank Code
-			local coords = GetEntityCoords(GetPlayerPed(-1))
+			local coords = GetEntityCoords(PlayerPedId())
+			if (config.enableBanks) then
 			for _, bankcoords in pairs(config.bankcoords) do
-			if (config.enableBanks == true) then
-				if GetDistanceBetweenCoords(coords.x, coords.y, coords.z, bankcoords.x, bankcoords.y, bankcoords.z, true) < 5.0 then
+				if #(vector3(coords.x, coords.y, coords.z) - bankcoords) < 5.0 then
+					DrawMarker(27, bankcoords.x, bankcoords.y, bankcoords.z, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 4.0, 4.0, .2, 255, 0, 0, 255, false, true, 2, false, nil, nil, false)
 					DisplayNotification('~r~Press the ~w~E ~r~key to rob the bank')
 					if IsControlJustReleased(0, 38) then -- E key
 						TriggerServerEvent('BadgerBankRobbery:SetActive', true)
@@ -61,46 +68,26 @@ Citizen.CreateThread(function()
 							AddTextComponentString(bankcoords.name)
 							EndTextCommandSetBlipName(bankcoords.blip)
 						end
-						TriggerEvent("mythic_progressbar:client:progress", {
-							name = "RobbingTheBank",
-							duration = (1000 * config.timeToRob), -- 1000ms * x seconds
-							label = config.robbingStr,
-							useWhileDead = false,
-							canCancel = false,
-							controlDisables = {
-								disableMovement = true,
-								disableCarMovement = true,
-								disableMouse = false,
-								disableCombat = true,
-							},
-							animation = {
-								animDict = "anim@amb@clubhouse@tutorial@bkr_tut_ig3@",
-								anim = "machinic_loop_mechandplayer",
-								flags = 49,
-							},
-							prop = {
-								model = "prop_ing_crowbar",
-							}
-						}, function(status)
-							if not status and not IsEntityDead(GetPlayerPed(-1)) then
-								DisplayNotification('~g~Success: You have robbed the bank successfully!')
-								TriggerServerEvent('PrintBR:PrintMessage', config.robberySuccess)
-							else
-								DisplayNotification('~r~Failed: Your bank robbery has failed.')
-								TriggerServerEvent('PrintBR:PrintMessage', config.robberyFailed)
-							end
-						end)
+						local success = BeginProgressBar()
+						if success then
+							DisplayNotification('~g~Success: You have robbed the bank successfully!')
+							TriggerServerEvent('PrintBR:PrintMessage', config.robberySuccess)
+						else
+							DisplayNotification('~r~Failed: Your bank robbery has failed.')
+							TriggerServerEvent('PrintBR:PrintMessage', config.robberyFailed)
+						end
 						Wait(1000 * config.timeToRob)
 						RemoveBlip(bankcoords.blip)
 					end
 				end
 			end
-			end
+		end
 
 			-- Ammunation Code
-			for _, ammunationcoords in pairs(config.ammunationcoords) do
 			if (config.enableAmmunations == true) then
-				if GetDistanceBetweenCoords(coords.x, coords.y, coords.z, ammunationcoords.x, ammunationcoords.y, ammunationcoords.z) < 5.0 then
+			for _, ammunationcoords in pairs(config.ammunationcoords) do
+				if #(vector3(coords.x, coords.y, coords.z) - ammunationcoords) < 5.0 then
+					DrawMarker(27, ammunationcoords.x, ammunationcoords.y, ammunationcoords.z, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 3.0, 3.0, .2, 255, 0, 0, 255, false, true, 2, false, nil, nil, false)
 					DisplayNotification('~r~Press the ~w~E ~r~key to rob the Ammunation')
 					if IsControlJustReleased(0, 38) then -- E
 						TriggerServerEvent('PrintBR:PrintMessage', ammunationcoords.alarm)
@@ -114,35 +101,14 @@ Citizen.CreateThread(function()
 							AddTextComponentString(ammunationcoords.name)
 							EndTextCommandSetBlipName(ammunationcoords.blip)
 						end
-						TriggerEvent("mythic_progressbar:client:progress", {
-							name = "RobbingTheBank",
-							duration = (1000 * config.timeToRob), -- 1000ms * x seconds
-							label = config.robbingStr,
-							useWhileDead = false,
-							canCancel = false,
-							controlDisables = {
-								disableMovement = true,
-								disableCarMovement = true,
-								disableMouse = false,
-								disableCombat = true,
-							},
-							animation = {
-								animDict = "anim@amb@clubhouse@tutorial@bkr_tut_ig3@",
-								anim = "machinic_loop_mechandplayer",
-								flags = 49,
-							},
-							prop = {
-								model = "prop_ing_crowbar",
-							}
-						}, function(status)
-							if not status and not IsEntityDead(GetPlayerPed(-1)) then
-								DisplayNotification('~g~Success: You have robbed the Ammunation successfully!')
-								TriggerServerEvent('PrintBR:PrintMessage', config.robberySuccess)
-							else
-								DisplayNotification('~r~Failed: Your Ammunation robbery has failed.')
-								TriggerServerEvent('PrintBR:PrintMessage', config.robberyFailed)
-							end
-						end)
+						local success = BeginProgressBar()
+						if success then
+							DisplayNotification('~g~Success: You have robbed the Ammunation successfully!')
+							TriggerServerEvent('PrintBR:PrintMessage', config.robberySuccess)
+						else
+							DisplayNotification('~r~Failed: Your Ammunation robbery has failed.')
+							TriggerServerEvent('PrintBR:PrintMessage', config.robberyFailed)
+						end
 						Wait(1000 * config.timeToRob)
 						RemoveBlip(ammunationcoords.blip)
 					end
@@ -151,9 +117,10 @@ Citizen.CreateThread(function()
 			end
 
 			-- 24/7 Code
+			if (config.enable247) then
 			for _, shopcoords in pairs(config.shopcoords) do
-			if (config.enable247 == true) then
-				if GetDistanceBetweenCoords(coords.x, coords.y, coords.z, shopcoords.x, shopcoords.y, shopcoords.z) < 5.0 then
+				if #(vector3(coords.x, coords.y, coords.z) - shopcoords) < 5.0 then
+					DrawMarker(27, shopcoords.x, shopcoords.y, shopcoords.z, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 3.0, 3.0, .2, 255, 0, 0, 255, false, true, 2, false, nil, nil, false)
 					DisplayNotification('~r~Press the ~w~E ~r~key to rob the 24/7')
 					if IsControlJustReleased(0, 38) then -- E
 						TriggerServerEvent('PrintBR:PrintMessage', shopcoords.alarm)
@@ -167,35 +134,14 @@ Citizen.CreateThread(function()
 							AddTextComponentString(shopcoords.name)
 							EndTextCommandSetBlipName(shopcoords.blip)
 						end
-						TriggerEvent("mythic_progressbar:client:progress", {
-							name = "RobbingTheBank",
-							duration = (1000 * config.timeToRob), -- 1000ms * x seconds
-							label = config.robbingStr,
-							useWhileDead = false,
-							canCancel = false,
-							controlDisables = {
-								disableMovement = true,
-								disableCarMovement = true,
-								disableMouse = false,
-								disableCombat = true,
-							},
-							animation = {
-								animDict = "anim@amb@clubhouse@tutorial@bkr_tut_ig3@",
-								anim = "machinic_loop_mechandplayer",
-								flags = 49,
-							},
-							prop = {
-								model = "prop_ing_crowbar",
-							}
-						}, function(status)
-							if not status and not IsEntityDead(GetPlayerPed(-1)) then
-								DisplayNotification('~g~Success: You have robbed the 24/7 successfully!')
-								TriggerServerEvent('PrintBR:PrintMessage', config.robberySuccess)
-							else
-								DisplayNotification('~r~Failed: Your 24/7 robbery has failed.')
-								TriggerServerEvent('PrintBR:PrintMessage', config.robberyFailed)
-							end
-						end)
+						local success = BeginProgressBar()
+						if success then
+							DisplayNotification('~g~Success: You have robbed the 24/7 successfully!')
+							TriggerServerEvent('PrintBR:PrintMessage', config.robberySuccess)
+						else
+							DisplayNotification('~r~Failed: Your 24/7 robbery has failed.')
+							TriggerServerEvent('PrintBR:PrintMessage', config.robberyFailed)
+						end
 						Wait(1000 * config.timeToRob)
 						RemoveBlip(shopcoords.blip)
 					end
@@ -204,9 +150,10 @@ Citizen.CreateThread(function()
 			end
 
 			-- LTD Code
+			if (config.enableGasStations) then
 			for _, ltdcoords in pairs(config.ltdcoords) do
-			if (config.enableGasStations == true) then
-				if GetDistanceBetweenCoords(coords.x, coords.y, coords.z, ltdcoords.x, ltdcoords.y, ltdcoords.z) < 5.0 then
+				if #(vector3(coords.x, coords.y, coords.z) - ltdcoords) < 5.0 then
+					DrawMarker(27, ltdcoords.x, ltdcoords.y, ltdcoords.z, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 3.0, 3.0, .2, 255, 0, 0, 255, false, true, 2, false, nil, nil, false)
 					DisplayNotification('~r~Press the ~w~E ~r~key to rob the LTD Gas Station')
 					if IsControlJustReleased(0, 38) then -- E
 						TriggerServerEvent('PrintBR:PrintMessage', ltdcoords.alarm)
@@ -220,57 +167,39 @@ Citizen.CreateThread(function()
 							AddTextComponentString(ltdcoords.name)
 							EndTextCommandSetBlipName(ltdcoords.blip)
 						end
-						TriggerEvent("mythic_progressbar:client:progress", {
-							name = "RobbingTheBank",
-							duration = (1000 * config.timeToRob), -- 1000ms * x seconds
-							label = config.robbingStr,
-							useWhileDead = false,
-							canCancel = false,
-							controlDisables = {
-								disableMovement = true,
-								disableCarMovement = true,
-								disableMouse = false,
-								disableCombat = true,
-							},
-							animation = {
-								animDict = "anim@amb@clubhouse@tutorial@bkr_tut_ig3@",
-								anim = "machinic_loop_mechandplayer",
-								flags = 49,
-							},
-							prop = {
-								model = "prop_ing_crowbar",
-							}
-						}, function(status)
-							if not status and not IsEntityDead(GetPlayerPed(-1)) then
-								DisplayNotification('~g~Success: You have robbed the LTD Gas Station successfully!')
-								TriggerServerEvent('PrintBR:PrintMessage', config.robberySuccess)
-							else
-								DisplayNotification('~r~Failed: Your LTD Gas Station robbery has failed.')
-								TriggerServerEvent('PrintBR:PrintMessage', config.robberyFailed)
-							end
-						end)
+						local success = BeginProgressBar()
+						if success then
+							DisplayNotification('~g~Success: You have robbed the LTD Gas Station successfully!')
+							TriggerServerEvent('PrintBR:PrintMessage', config.robberySuccess)
+						else
+							DisplayNotification('~r~Failed: Your LTD Gas Station robbery has failed.')
+							TriggerServerEvent('PrintBR:PrintMessage', config.robberyFailed)
+						end
 						Wait(1000 * config.timeToRob)
 						RemoveBlip(ltdcoords.blip)
 					end
 				end
 			end
-			end
+		end
 
 			-- Liquor Store Code
+			if (config.enableLiquor) then
 			for _, liquorcoords in pairs(config.liquorcoords) do
-			if (config.enableLiquor == true) then
-				if GetDistanceBetweenCoords(coords.x, coords.y, coords.z, liquorcoords.x, liquorcoords.y, liquorcoords.z) < 5.0 then
+				if #(vector3(coords.x, coords.y, coords.z) - liquorcoords) < 5.0 then
+					DrawMarker(27, liquorcoords.x, liquorcoords.y, liquorcoords.z, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 3.0, 3.0, .2, 255, 0, 0, 255, false, true, 2, false, nil, nil, false)
 					DisplayNotification('~r~Press the ~w~E ~r~key to rob the Liquor Store')
 					if IsControlJustReleased(0, 38) then -- E
 						TriggerServerEvent('PrintBR:PrintMessage', liquorcoords.alarm)
 						TriggerServerEvent('BadgerBankRobbery:SetActive', true)
-						liquorcoords.blip = AddBlipForCoord(liquorcoords.x, liquorcoords.y, liquorcoords.z)
-						SetBlipSprite(liquorcoords.blip, 353)
-						SetBlipFlashTimer(liquorcoords.blip, 1000 * config.timeToRob)
-						SetBlipAsShortRange(liquorcoords.blip, true)
-						BeginTextCommandSetBlipName("STRING")
-						AddTextComponentString(liquorcoords.name)
-						EndTextCommandSetBlipName(liquorcoords.blip)
+						if (config.displayBlips == true) then
+							liquorcoords.blip = AddBlipForCoord(liquorcoords.x, liquorcoords.y, liquorcoords.z)
+							SetBlipSprite(liquorcoords.blip, 353)
+							SetBlipFlashTimer(liquorcoords.blip, 1000 * config.timeToRob)
+							SetBlipAsShortRange(liquorcoords.blip, true)
+							BeginTextCommandSetBlipName("STRING")
+							AddTextComponentString(liquorcoords.name)
+							EndTextCommandSetBlipName(liquorcoords.blip)
+						end
 						TriggerEvent("mythic_progressbar:client:progress", {
 							name = "RobbingTheBank",
 							duration = (1000 * config.timeToRob), -- 1000ms * x seconds
@@ -309,13 +238,6 @@ Citizen.CreateThread(function()
 		end
 	end
 end)
-
-
-function DisplayNotification( text )
-    SetNotificationTextEntry( "STRING" )
-    AddTextComponentString( text )
-    DrawNotification( false, false )
-end
 
 Citizen.CreateThread(function()
 	while true do
